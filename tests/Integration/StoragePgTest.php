@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SiloKit\Storage\Tests\Integration;
 
+use SiloKit\Contracts\Json\CanonicalJson;
 use SiloKit\Contracts\Error\ErrorCode;
 use SiloKit\Contracts\Error\SiloKitException;
 use SiloKit\Contracts\Identifier\Id;
@@ -40,7 +41,8 @@ final class StoragePgTest extends PgTestCase
         $app = Contexts::service('SILO-STORE-A');
         $key = IdempotencyKey::of('pg-store-' . bin2hex(random_bytes(8)));
         $first = $this->files->store($app, self::request('avatar.png'), self::stream(self::PNG . 'one'), $key);
-        self::assertSame($first, $this->files->store($app, self::request('avatar.png'), self::stream(self::PNG . 'one'), $key), 'replayed from storage_requests');
+        // JSON objects are unordered and jsonb reorders keys: a replay has the same members, in canonical order.
+        self::assertSame(CanonicalJson::encode($first), CanonicalJson::encode($this->files->store($app, self::request('avatar.png'), self::stream(self::PNG . 'one'), $key)), 'replayed from storage_requests');
         self::assertSame(self::PNG . 'one', stream_get_contents($this->files->read($app, self::id($first))));
 
         $second = $this->files->store($app, self::request('avatar.png'), self::stream(self::PNG . 'two'), IdempotencyKey::of('pg-store-' . bin2hex(random_bytes(8))));

@@ -2,6 +2,8 @@
 
 ## Unreleased (0.1.0-dev)
 
+- `StoragePgTest` passes on local PostgreSQL 18 on 5 Dec 2026 (3 tests); a replay is compared in canonical JSON, since jsonb reorders keys.
+
 - **Object storage, adoption track T3.1 (D44).** `StorageModule` (provider, `$kit->extension('storage')->files`),
   `Files` (contracts `FileStorage`), stores `local`, `s3`, `gcs` behind the `ObjectStore` port, Silo
   migration `0001_storage_objects`, `Postgres\PgObjectRecords`. Unit and conformance tests pass (33); the

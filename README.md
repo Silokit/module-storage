@@ -1,6 +1,6 @@
 # silokit/module-storage: Storage
 
-> **Status: IN DEVELOPMENT (adoption track T3.1, [D44](https://github.com/Silokit/docs/blob/main/decisions.md#d44)). The service and the local adapter are unit-tested; the PostgreSQL migration and the S3 and Google Cloud Storage adapters are written but have not run yet. Not released.**
+> **Status: IN DEVELOPMENT (adoption track T3.1, [D44](https://github.com/Silokit/docs/blob/main/decisions.md#d44)). The service and the local adapter are unit-tested, and the PostgreSQL migration passes its integration test; the S3 and Google Cloud Storage adapters are written but have not run yet. Not released.**
 
 | | |
 | --- | --- |
@@ -54,7 +54,7 @@ Contracts: domain `storage` 0.1.0 in `Silokit/contracts` (amendment v12.1.13, ru
 
 | Capability | Contract | Status |
 | --- | --- | --- |
-| `storage.files` | `SiloKit\Contracts\Storage\FileStorage`: store, find, object, read, delete, extendRetention, setCurrentStore, retryDeletions (`Files`) | Unit-tested with Core doubles; not yet run on PostgreSQL |
+| `storage.files` | `SiloKit\Contracts\Storage\FileStorage`: store, find, object, read, delete, extendRetention, setCurrentStore, retryDeletions (`Files`) | Unit-tested with Core doubles; integration-tested on PostgreSQL |
 | Adapter port | `SiloKit\Contracts\Storage\ObjectStore` | Conformance suite `tests/Conformance/ObjectStoreConformanceTestCase` |
 | `local` store | `Store\LocalObjectStore` | Passes the conformance suite |
 | `s3` store (any S3-compatible service) | `Store\S3ObjectStore` over `aws/aws-sdk-php` (suggested, not required) | Written, **never run**: needs a test bucket |
@@ -101,9 +101,9 @@ Silo-isolation tests (SK-ARCH-13 §22.2). Adapters must pass the canonical confo
   provider failure, `retryDeletions`), retention (only later), audit and idempotency; `LocalObjectStore`
   and the test store pass the adapter conformance suite; store configuration is checked against the
   storage/store contract and a broken store fails only the operation that needs it. Mutation-checked.
-- **Written, not yet run:** Silo migration `0001_storage_objects` and `Postgres\PgObjectRecords`, with
-  `tests/Integration/StoragePgTest` (isolation between Silos, the trigger's refusals, the unique key); the
-  S3 and Google Cloud Storage adapters.
+- **Integration-tested on local PostgreSQL 18 on 5 Dec 2026:** Silo migration `0001_storage_objects` and `Postgres\PgObjectRecords`
+  (`tests/Integration/StoragePgTest`, 3 tests: isolation between Silos, the trigger's refusals, the unique key).
+- **Written, not yet run:** the S3 and Google Cloud Storage adapters.
 - **Not built:** erasure (`person_erasure`, `silo_erasure`: Core's PERSON erasure is not built, and Silo
   erasure has no module hook yet); a sweep for content left unreferenced by a failed write; scheduled
   retries (`module-workflow`); per-Silo size limit changes through the API.
