@@ -15,8 +15,12 @@ final class ManifestConformanceTest extends ContractsTestCase
         $v->resolver()->registerPrefix('https://silokit.local/contracts/', self::dir() . '/');
         self::assertTrue($v->validate($manifest, 'https://silokit.local/contracts/schemas/module/manifest.schema.json')->isValid());
         self::assertSame('optional', $manifest->class);
-        self::assertSame('none', $manifest->permissions->database, 'skeleton: no database access until the module has contracts and tests');
-        self::assertSame([], $manifest->permissions->network_hosts);
-        self::assertSame([], $manifest->permissions->secrets);
+        self::assertSame('via_core_repositories', $manifest->permissions->database, 'metadata only through Core units of work');
+        self::assertSame(['vault://storage'], $manifest->permissions->secrets, 'store credentials are vault references under vault://storage');
+        self::assertSame(['CONFIGURE', 'DELETE', 'READ', 'RETAIN', 'WRITE'], $manifest->permissions->actions);
+        self::assertSame(['StorageObjectStored', 'StorageObjectDeleted'], $manifest->events->publishes);
+        foreach ($manifest->events->publishes as $event) {
+            self::assertFileExists(self::dir() . "/events/{$event}.v1.schema.json");
+        }
     }
 }

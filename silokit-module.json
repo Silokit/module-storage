@@ -7,19 +7,34 @@
     "dependencies": [],
     "capabilities": [
         {
-            "id": "storage.extension",
-            "extension_contract": "SiloKit\\Contracts\\Module\\Extension",
-            "extension_contract_version": "0.2.0"
+            "id": "storage.files",
+            "extension_contract": "SiloKit\\Contracts\\Storage\\FileStorage",
+            "extension_contract_version": "0.1.0"
         }
     ],
     "permissions": {
-        "database": "none",
-        "network_hosts": [],
-        "secrets": [],
-        "actions": []
+        "database": "via_core_repositories",
+        "network_hosts": [
+            "*.amazonaws.com",
+            "storage.googleapis.com",
+            "oauth2.googleapis.com"
+        ],
+        "secrets": [
+            "vault://storage"
+        ],
+        "actions": [
+            "CONFIGURE",
+            "DELETE",
+            "READ",
+            "RETAIN",
+            "WRITE"
+        ]
     },
     "events": {
-        "publishes": [],
+        "publishes": [
+            "StorageObjectStored",
+            "StorageObjectDeleted"
+        ],
         "subscribes": []
     },
     "owner": "silokit-storage",

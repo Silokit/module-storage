@@ -1,6 +1,6 @@
 {
     "name": "silokit/module-storage",
-    "description": "SiloKit Storage (Infrastructure Platform, Gate 4; SK-ARCH-13): Object and file storage contracts and adapters. Skeleton only.",
+    "description": "SiloKit Storage (D44): a Silo's files on local disk, S3-compatible services or Google Cloud Storage; private, Policy-checked, integrity-checked. No real provider is tested yet.",
     "type": "library",
     "license": "proprietary",
     "keywords": [
@@ -23,6 +23,7 @@
     "prefer-stable": true,
     "require": {
         "php": "^8.2",
+        "ext-pdo": "*",
         "silokit/module-core-contracts": "^0.1@dev"
     },
     "require-dev": {
@@ -54,7 +55,12 @@
         },
         "silokit": {
             "module-type": "storage",
-            "contracts-version": "0.2.0"
+            "contracts-version": "0.2.0",
+            "provider": "SiloKit\\Storage\\StorageModule"
         }
+    },
+    "suggest": {
+        "aws/aws-sdk-php": "Store\\S3ObjectStore (stores with provider s3)",
+        "google/cloud-storage": "Store\\GcsObjectStore (stores with provider gcs)"
     }
 }

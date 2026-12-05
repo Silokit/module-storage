@@ -1,14 +1,14 @@
 # silokit/module-storage: Storage
 
-> **Status: SCAFFOLD. Interfaces and implementation are not yet complete. Read the architecture and open decisions before contributing.**
+> **Status: IN DEVELOPMENT (adoption track T3.1, [D44](https://github.com/Silokit/docs/blob/main/decisions.md#d44)). The service and the local adapter are unit-tested; the PostgreSQL migration and the S3 and Google Cloud Storage adapters are written but have not run yet. Not released.**
 
 | | |
 | --- | --- |
 | **Module ID** | `storage` (`$kit->extension('storage')`) |
 | **Composer** | `silokit/module-storage` |
 | **Platform** | Infrastructure Platform |
-| **Scheduled** | Gate 4 ([D33](https://github.com/Silokit/docs/blob/main/decisions.md#d33)) |
-| **Status** | SCAFFOLDED, 0.1.0-dev, not released |
+| **Scheduled** | Gate 4 ([D33](https://github.com/Silokit/docs/blob/main/decisions.md#d33)); built early on the adoption track ([D38](https://github.com/Silokit/docs/blob/main/decisions.md#d38) T3.1, [D44](https://github.com/Silokit/docs/blob/main/decisions.md#d44)) |
+| **Status** | IN DEVELOPMENT, 0.1.0-dev, not released |
 | **Owner** | TBD (`silokit-storage`) |
 | **Architecture** | [SK-ARCH-13 v13.0 Rev 3](https://github.com/Silokit/docs/blob/main/spec/sk-arch-13-r3-PROPOSED.md) §10.4; this module approved by the BDFL on 3 Dec 2026 ([D37](https://github.com/Silokit/docs/blob/main/decisions.md#d37)) |
 
@@ -49,14 +49,26 @@ tables (SK-ARCH-13 §20). The manifest declares no module dependencies yet.
 
 ## 7. Public contracts and capabilities
 
+Contracts: domain `storage` 0.1.0 in `Silokit/contracts` (amendment v12.1.13, rules `storage.*`), pinned in
+`contracts.lock.json`; PHP interfaces in `module-core-contracts` (`SiloKit\Contracts\Storage`).
+
 | Capability | Contract | Status |
 | --- | --- | --- |
-| `storage.extension` | `SiloKit\Contracts\Module\Extension` (Registry entry: `StorageExtension`) | Implemented (placeholder) |
-| The responsibilities in §2 | To be drafted in `Silokit/contracts`, then `module-core-contracts` | Proposed |
+| `storage.files` | `SiloKit\Contracts\Storage\FileStorage`: store, find, object, read, delete, extendRetention, setCurrentStore, retryDeletions (`Files`) | Unit-tested with Core doubles; not yet run on PostgreSQL |
+| Adapter port | `SiloKit\Contracts\Storage\ObjectStore` | Conformance suite `tests/Conformance/ObjectStoreConformanceTestCase` |
+| `local` store | `Store\LocalObjectStore` | Passes the conformance suite |
+| `s3` store (any S3-compatible service) | `Store\S3ObjectStore` over `aws/aws-sdk-php` (suggested, not required) | Written, **never run**: needs a test bucket |
+| `gcs` store | `Store\GcsObjectStore` over `google/cloud-storage` (suggested, not required) | Written, **never run**: needs a test bucket |
+
+Configuration (the `storage` section of silokit.yaml): `default_store`, `stores` (storage/store documents,
+credentials as `vault://storage/...` references), optional `size_limit_bytes` (default 20 MiB) and
+`max_size_limit_bytes`. At runtime, from the environment or a vault and never silokit.yaml: `local_roots`
+(store_id => directory) and `credentials` (reference => secret; s3: JSON `{"key", "secret"}`, gcs: the
+service account key JSON). A store is built when an operation first needs it.
 
 ## 8. Events
 
-Proposed: `storage.object_stored`, `storage.object_deleted`. Every event is versioned, carries Silo and correlation context, goes through the
+`StorageObjectStored.v1` and `StorageObjectDeleted.v1` (reason `deleted`, `replaced`, `person_erasure`, `silo_erasure`); never content. Every event is versioned, carries Silo and correlation context, goes through the
 Outbox and never carries secrets (SK-ARCH-13 §13).
 
 ## 9. Security and isolation
@@ -65,8 +77,9 @@ Objects are Silo-scoped and private by default. Download links are short-lived a
 
 Deny by default: every action passes Core Policy and is audited. Never Raw: no raw database, HTTP,
 shell or environment access outside approved adapters; Sniffer Dog's install scan enforces this.
-The manifest grants **no** database, network, secret or Policy-action permissions yet; widen it only
-together with the code and tests that need it.
+The manifest grants database access only through Core's units of work, Policy actions WRITE, READ, DELETE,
+RETAIN and CONFIGURE, secrets under `vault://storage`, and network hosts for AWS and Google Cloud Storage. An
+S3-compatible service on another host needs that host added. Provider calls never run inside a unit of work.
 
 ## 10. Persistence and lifecycle
 
@@ -82,19 +95,25 @@ Silo-isolation tests (SK-ARCH-13 §22.2). Adapters must pass the canonical confo
 
 ## 12. Development status
 
-- **Exists:** the Registry entry (`src/Storage/StorageExtension.php`), a least-privilege manifest
-  (`silokit-module.json`), a unit test that the extension and manifest names match, a conformance
-  test that validates the manifest against contracts 0.2.0, and CI.
-- **Missing:** everything in §2. Nothing in §2 is built.
-- **Verified:** `composer test` passes; Core's Registry accepts the module.
+- **Built and tested (unit and conformance, 33 tests):** `Files` with rules storage.key, path, write (size,
+  accepted types, type sniffing both ways, server-computed SHA-256), read (integrity check, refused reads
+  audited), private, store (each object read from its own store), delete (retention, `deleting` kept on a
+  provider failure, `retryDeletions`), retention (only later), audit and idempotency; `LocalObjectStore`
+  and the test store pass the adapter conformance suite; store configuration is checked against the
+  storage/store contract and a broken store fails only the operation that needs it. Mutation-checked.
+- **Written, not yet run:** Silo migration `0001_storage_objects` and `Postgres\PgObjectRecords`, with
+  `tests/Integration/StoragePgTest` (isolation between Silos, the trigger's refusals, the unique key); the
+  S3 and Google Cloud Storage adapters.
+- **Not built:** erasure (`person_erasure`, `silo_erasure`: Core's PERSON erasure is not built, and Silo
+  erasure has no module hook yet); a sweep for content left unreferenced by a failed write; scheduled
+  retries (`module-workflow`); per-Silo size limit changes through the API.
 
 ## 13. Where to start
 
-1. Read this README, `docs/architecture.md` and SK-ARCH-13 §10.4.
-2. Define the object and metadata contracts
-3. Build an in-memory and an S3-compatible adapter against one conformance suite
-4. Add Silo-isolation and Policy tests before any feature code.
-5. Open an ADR in `docs/decisions/` before changing a boundary above.
+1. Read this README, `docs/architecture.md`, SK-ARCH-13 §10.4 and contracts amendment v12.1.13.
+2. Run the PostgreSQL integration test (`SILOKIT_TEST_PG_DSN`, `SILOKIT_TEST_PG_USER`).
+3. Run the adapter conformance suite against an S3-compatible and a Google Cloud Storage test bucket.
+4. Open an ADR in `docs/decisions/` before changing a boundary above.
 
 ```bash
 COMPOSER=composer.local.json composer install   # path repos to ../module-core-contracts and ../module-core
@@ -104,5 +123,4 @@ composer test
 
 ## 14. Open decisions
 
-- First provider
-- Every interface below is proposed until it is approved in `Silokit/contracts`.
+- None for T3.1 (D44 decided S1–S7). Retention rules per subject type wait for `module-configuration`.
